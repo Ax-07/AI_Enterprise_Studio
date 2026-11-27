@@ -1,7 +1,7 @@
 """Owner-only local commercial registry. No agent actions, contacts, publication or payment API."""
 import hashlib,json,re,time
 import commercial,portfolio
-from departments import receipt_accounting, commercial_validation, commercial_qualification
+from departments import receipt_accounting, commercial_validation, commercial_qualification, commercial_trials
 
 LIMIT='Registre local uniquement. Observations volontaires attestées par le propriétaire, non vérifiées par un tiers. Aucune prospection, publication, transaction, livraison ni dépense externe autorisée. Paiements test et déclarations propriétaire séparés; revenus vérifiés indisponibles avant intégration d’un prestataire.'
 def now():return int(time.time())
@@ -49,15 +49,7 @@ def trial_row(c,tid):
     if not row:raise ValueError('Protocole absent')
     return row
 def trial_state(c,row,t):
-    if row['state']!='open':return row['state']
-    if t<row['starts']:return 'clock_error'
-    if t>=row['expires']:return 'expired'
-    if c.execute('SELECT COUNT(*) FROM business_observations WHERE trial=?',(row['id'],)).fetchone()[0]>=row['sample_size']:return 'sample_complete'
-    try:
-        v,eligible,_=gate(c,offer_row(c,row['offer']))
-        if not eligible or digest(frozen(v))!=row['snapshot_sha256']:return 'reference_changed'
-    except (ValueError,KeyError,TypeError,AttributeError):return 'reference_changed'
-    return 'open'
+    return commercial_trials.trial_state(c,row,t,gate=gate,offer_row=offer_row,digest=digest,frozen=frozen)
 def authorize(c,b,t=None):
     t=now() if t is None else t
     fields(b,('offer','metric','sample_size','success_min','duration_days','snapshot_sha256'))
@@ -129,12 +121,7 @@ def receipt(c,b,t=None):
     log(c,'receipt_recorded',rid,{'source':'owner_attested','mode':b['mode'],'kind':b['kind'],'currency':'EUR','verified':False},t)
     return rid
 def trial_status(c,row,t):
-    items=[dict(x) for x in c.execute('SELECT * FROM business_observations WHERE trial=? ORDER BY id',(row['id'],))]
-    positive=sum(x['outcome']!='no_interest' for x in items)
-    state=trial_state(c,row,t)
-    return {**dict(row),'snapshot':json.loads(row['snapshot']),'effective_state':state,'observations':len(items),'positive':positive,
-        'sample_complete':len(items)==row['sample_size'],'threshold_reached':positive>=row['success_min'],
-        'classification':'observations déclarées, non vérifiées; aucun verdict automatique de demande','items':items}
+    return commercial_trials.trial_status(c,row,t,trial_state=trial_state,json=json)
 def status(c,t=None):
     t=now() if t is None else t
     catalog=[]
