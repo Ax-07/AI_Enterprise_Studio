@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 import intelligence as intel
 import portfolio
 import research
-from departments import commercial_economics, commercial_validation, commercial_evidence, commercial_qualification
+from departments import commercial_economics, commercial_validation, commercial_evidence, commercial_qualification, commercial_followups
 
 LIMIT='Préparation interne uniquement. Citations vérifiées dans des extraits locaux, interprétation non certifiée. Aucun prospect contacté, aucune exposition mesurée, aucune vente ni dépense commerciale. Un protocole n’est pas un test exécuté.'
 ACTIONS={'commercial_signal':'ORION','commercial_offer':'HERMES','commercial_economics':'MIDAS','commercial_review':'SENTINEL','commercial_extend':'SENTINEL'}
@@ -69,36 +69,16 @@ def capture_legacy_no_search(c):
             (row['campaign'],'Historique V0.4.5 : délégation Brave indisponible malgré quota positif, aucune tentative réseau. Une nouvelle autorisation requise.'))
 
 def followup(c,cid):
-    return c.execute("""SELECT campaign,base_offer,resulting_offer,created,NULL AS recovery_of FROM commercial_followups WHERE campaign=?
-        UNION ALL SELECT r.campaign,f.base_offer,r.resulting_offer,r.created,r.original_campaign AS recovery_of
-        FROM commercial_followup_retries r JOIN commercial_followups f ON f.campaign=r.original_campaign WHERE r.campaign=?""",(cid,cid)).fetchone()
+    return commercial_followups.followup(c,cid)
 
 def followup_mission(c,mid):
-    link=c.execute('SELECT campaign FROM campaign_missions WHERE mission=?',(mid,)).fetchone()
-    return followup(c,link['campaign']) if link else None
+    return commercial_followups.followup_mission(c,mid,followup=followup)
 
 def followup_outcome(c,mid,follow):
-    attempts=c.execute('SELECT COUNT(*) FROM searches WHERE mission=?',(mid,)).fetchone()[0]
-    state=c.execute('SELECT state FROM missions WHERE id=?',(mid,)).fetchone()[0]
-    return {'search_attempts':attempts,'state':'offre_enrichie' if follow['resulting_offer'] is not None else
-        'en_cours' if state=='en cours' else 'recherche_sans_nouvelle_offre' if attempts else 'recherche_non_commencee',
-        'legacy_retry_available':bool(c.execute('SELECT 1 FROM commercial_followup_retries WHERE original_campaign=? AND campaign IS NULL',(follow['campaign'],)).fetchone())}
+    return commercial_followups.followup_outcome(c,mid,follow)
 
 def eligible_followup(c,pid,aid):
-    if not aid:return None
-    offer=project_status(c,pid)['offer']
-    if not offer or offer['artifact']!=aid or offer['state']!='preparation_incomplete':return None
-    if set(offer['gaps'])!={'indices_documentaires_insuffisants','revue_independante_manquante_ou_reserves'}:return None
-    if not offer['review'] or offer['review']['verdict']!='study_further':return None
-    if not offer['economics'] or offer['economics']['result']['monthly_result_cents']<=0:return None
-    # No repeat except a migration-captured, proven zero-attempt legacy case.
-    past=list(c.execute("""SELECT f.*,r.original_campaign,r.campaign AS retry_campaign FROM commercial_followups f
-        JOIN commercial_offers o ON o.id=f.base_offer LEFT JOIN commercial_followup_retries r ON r.original_campaign=f.campaign
-        WHERE o.project=? AND o.artifact=?""",(pid,aid)))
-    if not past:return offer
-    if len(past)==1 and past[0]['base_offer']==offer['id'] and past[0]['original_campaign'] is not None and past[0]['retry_campaign'] is None and past[0]['resulting_offer'] is None:
-        return {**offer,'recovery_of':past[0]['campaign']}
-    return None
+    return commercial_followups.eligible_followup(c,pid,aid,project_status=project_status)
 
 def authorize_followup(c,cid,pid,aid,oid):
     offer=eligible_followup(c,pid,aid)
@@ -165,18 +145,7 @@ def execute(c,t,action,target,text,detail):
         if not art or art['id']!=base['artifact'] or hashlib.sha256(art['content'].encode()).hexdigest()!=base['artifact_sha256']:raise ValueError('Empreinte d’origine modifiée')
         old=offer_status(c,base)
         if set(old['gaps'])!={'indices_documentaires_insuffisants','revue_independante_manquante_ou_reserves'}:raise ValueError('Offre d’origine non admissible')
-        ids=d['signal_ids']
-        if not isinstance(ids,list) or not 1<=len(ids)<=10 or any(type(x) is not int or x<=0 or x>9007199254740991 for x in ids) or len(set(ids))!=len(ids):raise ValueError('IDs de signaux invalides')
-        new=False
-        for sid in ids:
-            signal,proof=_signal(c,pid,sid,mid)
-            if signal['mission']==mid:
-                raw=intel.decode(c.execute('SELECT content FROM fetched WHERE id=?',(signal['page'],)).fetchone()[0])
-                if research.excerpt_quality(raw['texte'])=='text_available' and not c.execute("""SELECT 1 FROM commercial_signals s JOIN fetched f ON f.id=s.page
-                    WHERE s.project=? AND s.mission<>? AND s.kind=? AND s.quote=? AND f.url=?""",(pid,mid,signal['kind'],signal['quote'],proof['url'])).fetchone():new=True
-        if not new:raise ValueError('Au moins un nouvel indice documentaire exploitable requis')
-        plan=intel.decode(base['plan'])
-        if not set(plan['signal_ids']).issubset(ids):raise ValueError('Conserver les signaux historiques de l’offre')
+        ids,plan=commercial_followups.validate_signals(c,pid,mid,d,base,signal_lookup=_signal,intel=intel,research=research)
         eco=old['economics'];plan['signal_ids']=ids;plan['risks']=d['risks']
         oid=c.execute('INSERT INTO commercial_offers(project,mission,artifact,artifact_sha256,plan) VALUES(?,?,?,?,?)',
             (pid,mid,base['artifact'],base['artifact_sha256'],intel.canonical(plan))).lastrowid
