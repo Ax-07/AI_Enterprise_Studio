@@ -284,3 +284,9 @@ CI 46144658489 intégralement réussie : 637 tests, huit tests diagnostic des in
 
 ## R05.6.2 — récupération administrative d'audit (préparation)
 Extraction exacte de candidate de recovery.py vers departments/audit_recovery.py. Façade et callbacks historiques ; mission Cloud dynamique bloquée au plafond, aucune demande en attente, tâche SENTINEL admissible, dernier HTML NEXUS, contrat Shopify exact de quatre cas, empreinte et preuve positive, événement accepté de la tâche exacte. Aucun élargissement à d'autres audits. close reste dans la façade : contrôle et recalcul sous transaction appelante, synthèse SYSTEME explicitement partielle, compteurs et preuves conservés, aucun redémarrage ni appel fournisseur. Huit tests SQLite minimal : lecture seule, gardes, intégrité, contrat exact, événement, clôture/rollback, refus et callbacks. Non exécutés ; 645 tests et 177 fichiers publics attendus. R05.6.3 protocoles ensuite.
+
+### Validation R05.6.2
+CI 46145182641 intégralement réussie : 645 tests, huit tests récupération administrative, trois jobs, 124 chemins historiques et 177 fichiers publics avant/après préparation.
+
+## R05.6.3 — récupération des protocoles de test (préparation)
+Extraction exacte de invalid_events, last_read, corrective et recovery_task de protocol_recovery.py vers departments/protocol_diagnostics.py. Façades et callbacks historiques ; fenêtre des huit événements, lecture exacte du fichier local ou explicitement référencé, limite de 24000 octets, dernier test HTML invalide, mission Cloud dynamique bloquée, tâche SENTINEL, cible et preuve exactes, plafonds de tours et d'actions inchangés. Aucun nouvel accès, appel, compteur, autorisation ou écriture. Huit tests SQLite minimal : ordre/périmètre, référence/taille, état correctif, lecture seule, gardes, preuve, événements malformés/fenêtre, callbacks. Non exécutés ; 653 tests et 178 fichiers publics attendus. R05.6.4 suivi des améliorations ensuite.
