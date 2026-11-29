@@ -3,77 +3,21 @@ No model, network, new storage, or modification of historical events.
 """
 import json,re
 import protocol_recovery
+from departments import memory_snapshot, memory_policy
 
 MAX_MEMORY=3
 MAX_FILE_BYTES=28000
 def obj(raw):
-    try:
-        v=json.loads(raw)
-        return v if isinstance(v,dict) else {}
-    except (TypeError,ValueError):return {}
+    return memory_snapshot.obj(raw,json=json)
 
 def snapshot(c,t):
-    mid=t['mission'];tid=t['id'];files=[];reports=[];hits=[];seen=set();remaining=MAX_FILE_BYTES
-    mem_count=0;read_counts={};report_counts={};memory_queries=[]
-    for e in c.execute("SELECT action,args,result,ok FROM events WHERE mission=? AND task=? AND agent=? ORDER BY id DESC",(mid,tid,t['agent'])):
-        action=e['action'];r=obj(e['result']);args=obj(e['args'])
-        if action=='memory':
-            mem_count+=1
-            q=args.get('text','')
-            if isinstance(q,str):memory_queries.append(q[:200])
-        if not e['ok']:continue
-        if action=='read_file':
-            aid=r.get('fichier');data=r.get('contenu')
-            if type(aid) is not int or not isinstance(data,str):continue
-            row=c.execute("""SELECT * FROM artifacts WHERE id=? AND (mission=? OR id IN
-                (SELECT artifact FROM mission_artifact_refs WHERE mission=?))""",(aid,mid,mid)).fetchone()
-            if not row or row['content']!=data:continue
-            read_counts[aid]=read_counts.get(aid,0)+1
-            if len(files)<2 and aid not in {x['fichier'] for x in files} and len(data.encode('utf8'))<=min(24000,remaining):
-                files.append({'fichier':aid,'nom':row['name'],'version':row['version'],'contenu':data})
-                remaining-=len(data.encode('utf8'))
-        elif action=='read_report':
-            rid=r.get('rapport_id')
-            if type(rid) is not int:continue
-            report_counts[rid]=report_counts.get(rid,0)+1
-            if len(reports)<2 and rid not in {x['rapport_id'] for x in reports}:
-                raw=json.dumps(r,ensure_ascii=False)
-                reports.append({'rapport_id':rid,'extrait':raw[:4000],'partiel':len(raw)>4000})
-        elif action=='memory':
-            for hit in r.get('résultats',[]) if isinstance(r.get('résultats'),list) else []:
-                if not isinstance(hit,dict):continue
-                key=(str(hit.get('type')),str(hit.get('id')))
-                if key in seen or len(hits)>=8:continue
-                seen.add(key)
-                hits.append({**{k:hit.get(k) for k in ('type','id','mission','mode')},'extrait':str(hit.get('extrait',''))[:700],'partiel':True})
-    return {'files':files,'reports':reports,'hits':hits,'memory_count':mem_count,'queries':memory_queries[:3],
-            'read_counts':read_counts,'report_counts':report_counts}
+    return memory_snapshot.snapshot(c,t,obj=obj,json=json,max_file_bytes=MAX_FILE_BYTES)
 
 def policy(c,t,cfg,allowed,w):
-    allowed=set(allowed);mid=t['mission']
-    if w['memory_count']>=MAX_MEMORY:allowed.discard('memory')
-    if 'search' in allowed and (not cfg.get('brave') or
-       c.execute('SELECT COUNT(*) FROM searches').fetchone()[0]>=cfg['limit'] or
-       c.execute('SELECT COUNT(*) FROM searches WHERE mission=?',(mid,)).fetchone()[0]>=cfg['mission_search_limit']):
-        allowed.discard('search')
-    # Reading a public page requires a previously retrieved search result.
-    if 'read' in allowed and not c.execute("SELECT 1 FROM searches WHERE mission=? AND status='reçue'",(mid,)).fetchone():
-        allowed.discard('read')
-    ids={r[0] for r in c.execute("""SELECT a.id FROM artifacts a WHERE a.mission=? AND a.version=
-        (SELECT MAX(b.version) FROM artifacts b WHERE b.mission=a.mission AND b.name=a.name)
-        UNION SELECT artifact FROM mission_artifact_refs WHERE mission=?""",(mid,mid))}
-    if ids and ids<={x['fichier'] for x in w['files']}:allowed.discard('read_file')
-    return allowed
+    return memory_policy.policy(c,t,cfg,allowed,w,max_memory=MAX_MEMORY)
 
 def redundant(c,t,v,w,resolve):
-    action=v['action'];target=v['target'].strip()
-    if action=='read_file':
-        try:row,_=resolve(c,t['mission'],target)
-        except ValueError:return False
-        return bool(row and row['id'] in {x['fichier'] for x in w['files']})
-    if action=='read_report' and target.isdigit() and len(target)<=12:
-        return any(x['rapport_id']==int(target) and not x['partiel'] for x in w['reports'])
-    return False
+    return memory_policy.redundant(c,t,v,w,resolve)
 
 def recovery_task(c,mid,cfg):
     mission=c.execute("SELECT * FROM missions WHERE id=? AND state='bloquée' AND mode='cloud' AND engine='dynamic'",(mid,)).fetchone()
