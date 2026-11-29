@@ -302,3 +302,9 @@ CI 46149671588 intégralement réussie : 661 tests, huit tests suivi des amélio
 
 ## R05.6.5 — audit des preuves collectives (préparation)
 Extraction exacte de assessment, registry et campaign_summary de collective_evidence.py vers departments/collective_audit.py. Recalcul économique indépendant du producteur conservé ; contrôles des références, résultats connecteurs, omissions, alertes lexicales limitées, périmètre de mission, ordre, projections compactes et compteurs inchangés. previous_laboratory reste dans la façade pour le contexte mémoire. Aucun appel fournisseur, écriture, certification externe ni droit ajouté. Sept tests SQLite minimal : recalcul/altération, dernier scénario, périmètre et états, contrats santé/métriques sans prétendre recalculer, contradiction lexicale avec double explicite, contexte borné/lecture seule, résumé et callbacks. Non exécutés ; 668 tests et 180 fichiers publics attendus. R05.6.6 validation transversale ensuite.
+
+### Validation R05.6.5
+CI 46152145441 intégralement réussie : 668 tests, sept tests audit collectif, trois jobs, 124 chemins historiques et 180 fichiers publics avant/après préparation.
+
+## R05.6.6 — validation transversale SENTINEL (préparation)
+Quatre tests sur schéma réel, données synthétiques et transport serveur interdit : incident transitoire/reprise unique avec réservations et compteurs conservés ; récupération de protocole et preuve invalide conservée après reprise, altération de la référence refusée ; clôture administrative partielle et non-régression utilisant la même preuve exacte, rejet après modification ; recalcul collectif indépendant et suspension de production d'une opportunité déficitaire. Aucun changement de production, aucun nouveau chemin public, aucune nouvelle permission. Non exécutés ; 672 tests et 180 fichiers publics attendus. Clôture R05.6 après CI complète. R05.7 mémoire collective ensuite.
