@@ -1,5 +1,7 @@
 # AI Enterprise Studio
 
+> **Prototype historique — développement arrêté.** Cette implémentation distincte est conservée pour documenter les expérimentations d'orchestration et d'automatisation avec n8n. Le projet de référence est [AI Enterprise Studio](https://github.com/Ax07-AI/ai-enterprise-studio).
+
 **Orchestration d'agents IA · Automatisation n8n · Connecteurs Python · Supervision**
 
 Projet personnel de recherche et développement consacré à une plateforme locale d'intelligence artificielle appliquée aux activités d'une entreprise. Le moteur planifie des missions, mobilise des agents et des outils, conserve les traces d'exécution et encadre les autorisations et budgets.
